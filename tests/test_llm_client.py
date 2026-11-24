@@ -618,3 +618,33 @@ def test_linha_valida_descarta_o_que_nao_for_numero_positivo():
     assert linha_valida("12-15") is None   # intervalo, não uma linha
     assert linha_valida(0) is None
     assert linha_valida(-3) is None
+
+
+def test_analise_que_falha_nao_herda_o_consumo_da_anterior(monkeypatch):
+    """
+    O consumo só é preenchido quando o provedor responde. Se a cadeia inteira
+    falha, o registro tem de ficar sem tokens, e não com os da análise
+    anterior (foi o que aconteceu no experimento do scrapy em 23/11).
+    """
+    from app.code_analyzer import CodeAnalyzer
+
+    client = LLMClient.__new__(LLMClient)
+    client.models_chain = ["m"]
+    client.prompt_version = "v2"
+    client.last_model_used = None
+    client.last_usage = {"tokens_entrada": 2257, "tokens_saida": 446, "tokens_total": 4752}
+
+    def _falha(*a, **k):
+        raise RuntimeError("503 indisponível")
+
+    monkeypatch.setattr(client, "_tentar_modelo", _falha, raising=False)
+    monkeypatch.setattr(client, "_gerar_texto", _falha, raising=False)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+
+    func = CodeAnalyzer().analyze_source("def f(x):\n    return x\n")[0]
+    try:
+        client.suggest_tests_for_function(func, "a.py", max_retries=0)
+    except Exception:
+        pass
+
+    assert client.last_usage == {}

@@ -137,6 +137,13 @@ def analisar_caso(
 
             contexto = "\n\n".join(partes_de_contexto)[:orcamento] or None
 
+            # Condição de controle da medição de custo, igual ao fluxo de PR
+            # (main.py): envia o arquivo inteiro em vez do contexto montado.
+            # Sem isto o modo seria só gravado no registro, e as análises
+            # "arquivo_integral" teriam recebido, na verdade, o contexto fatiado.
+            if settings.context_mode == "arquivo_integral":
+                contexto = "Arquivo completo em que a função está definida:\n" + conteudo
+
             try:
                 analise = llm.suggest_tests_for_function(
                     func, filename, extra_context=contexto
