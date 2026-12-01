@@ -541,6 +541,12 @@ Código:
         """
         last_error: Exception | None = None
 
+        # Zera o consumo ANTES de tentar. Ele só é preenchido quando o provedor
+        # responde; sem este reset, uma análise que falha por inteiro (503 em
+        # toda a cadeia) herdaria o consumo da análise anterior e gravaria no
+        # banco tokens que nunca foram gastos com ela.
+        self.last_usage = {}
+
         # Prazo total para TODA a cadeia. Sem ele, o pior caso multiplica:
         # 3 modelos x 3 tentativas, e uma única falha do provedor já levou 94
         # segundos para retornar — o que fazia a análise de uma função passar

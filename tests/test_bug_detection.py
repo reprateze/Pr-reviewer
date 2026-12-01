@@ -217,3 +217,35 @@ def test_analisar_caso_registra_o_numero_da_repeticao(tmp_path, monkeypatch):
 
     assert registros
     assert all(r.repeticao == 2 for r in registros)
+
+
+def test_modo_arquivo_integral_envia_o_arquivo_inteiro_no_experimento(tmp_path, monkeypatch):
+    """
+    O modo de contexto não pode ser só um rótulo gravado: na condição de
+    controle o modelo tem de receber de fato o arquivo inteiro, senão a
+    comparação de custo compara o contexto fatiado com ele mesmo.
+    """
+    from app import bug_detection
+
+    monkeypatch.setattr(db, "engine", _fresh_engine(tmp_path))
+    monkeypatch.setattr(bug_detection.settings, "context_mode", "arquivo_integral")
+
+    github = MagicMock()
+    github.get_file_content.return_value = CODIGO_COM_BUG
+
+    llm = MagicMock()
+    llm.model = "modelo-teste"
+    llm.last_model_used = "modelo-teste"
+    llm.prompt_version = "v3"
+    llm.last_usage = {}
+    llm.suggest_tests_for_function.return_value = {
+        "risk_level": "alto", "risk_reason": "x",
+        "suggested_tests": [], "suggested_improvements": [],
+    }
+
+    registros = analisar_caso(github, llm, "o", "r", CASO)
+
+    assert registros
+    contexto = llm.suggest_tests_for_function.call_args.kwargs["extra_context"]
+    assert contexto.endswith(CODIGO_COM_BUG)
+    assert all(r.context_mode == "arquivo_integral" for r in registros)
